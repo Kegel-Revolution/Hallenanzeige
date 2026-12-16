@@ -124,6 +124,9 @@
        Helligkeit aus. Hier nur der Startwert fuer das erste Bild. */
     --heim-schrift: #FFFFFF;
     --gast-schrift: #FFFFFF;
+    /* Satz geteilt - gleichFarbeAnwenden() waehlt eine, die keiner
+       Teamfarbe nahe kommt. Hier nur der Startwert. */
+    --gleich: #45DCCB;
   }
 
   /* ---------- Pauly DKBC Pokal · Navy/Rot ----------
@@ -826,6 +829,10 @@
      damit Halle und Stream gleich aussehen. */
   .du__satz--sieg.du__satz--heim { background: var(--heim); color: var(--heim-schrift); }
   .du__satz--sieg.du__satz--gast { background: var(--gast); color: var(--gast-schrift); }
+  /* Geteilter Satz (gleich viel Holz): eigene Farbe, und NIE gefüllt,
+     sondern umrahmt. Die Teamfarben sind frei wählbar – so kann "geteilt"
+     auch bei ähnlicher Farbe nicht wie "gewonnen" aussehen. */
+  .du__satz--gleich { font-weight: 700; color: var(--gleich); background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 4px var(--gleich); }
   .du__satz--leer { background: rgba(255, 255, 255, .025); color: rgba(255, 255, 255, .14); }
   .du__satz--live { background: rgba(var(--laeuft-rgb), .16); color: var(--laeuft); }
 
@@ -1101,7 +1108,8 @@ const STATISTIK_SEK = standzeit('statistiksek', 20);
  * Treffer gewinnt) – genau wie die Wappen im Overlay.
  */
 const VEREINE = [
-  { name: 'Raindorf', farbe: '#2563BC' }
+  { name: 'Raindorf', farbe: '#2563BC' },
+  { name: 'Sandhausen', farbe: '#057A48' }
 ];
 
 // Vorgabe, wenn ein Verein (noch) nicht in der Liste steht.
@@ -1184,15 +1192,46 @@ function setzeFarbe(name, hex) {
   document.documentElement.style.setProperty('--' + name + '-schrift', schrift);
 }
 
+// Farben für "Satz geteilt", in dieser Reihenfolge probiert – dieselbe
+// Liste und Regel wie im Stream-Overlay (common.js, geteiltFarbe).
+const GLEICH_FARBEN = ['#45DCCB', '#C58BFF', '#FF7FB2'];
+const GLEICH_ABSTAND = 120;
+
+/** Abstand zweier Farben (0 = gleich, ~440 = Schwarz zu Weiss). */
+function farbAbstand(a, b) {
+  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  if (!hexOderLeer(a) || !hexOderLeer(b)) return 999;
+  const x = rgb(a);
+  const y = rgb(b);
+  return Math.sqrt((x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2);
+}
+
+/**
+ * Farbe für geteilte Sätze: die erste aus der Liste, die sich von beiden
+ * Teamfarben und von "läuft gerade" deutlich abhebt. Eine feste Farbe sähe
+ * bei einem Gegner in derselben Farbe aus wie "Satz gewonnen".
+ */
+function gleichFarbeAnwenden() {
+  const stil = getComputedStyle(document.documentElement);
+  const andere = [farbeJetzt.heim, farbeJetzt.gast, stil.getPropertyValue('--laeuft').trim()];
+  const abstand = (f) => Math.min(...andere.map((a) => farbAbstand(f, a)));
+  const farbe = GLEICH_FARBEN.find((f) => abstand(f) >= GLEICH_ABSTAND) ||
+    GLEICH_FARBEN.slice().sort((a, b) => abstand(b) - abstand(a))[0];
+  document.documentElement.style.setProperty('--gleich', farbe);
+}
+
 /** Gültige Farbe je Seite bestimmen und anwenden (nur bei Änderung). */
 function farbenAnwenden() {
+  let neu = false;
   for (const seite of ['heim', 'gast']) {
     const farbe = FEST[seite] || vomOverlay[seite] ||
       farbeVonVerein(teamNamen[seite]) || STANDARD[seite];
     if (farbe === farbeJetzt[seite]) continue;
     farbeJetzt[seite] = farbe;
     setzeFarbe(seite, farbe);
+    neu = true;
   }
+  if (neu) gleichFarbeAnwenden();
 }
 
 /**
@@ -1335,6 +1374,7 @@ function designAnwenden(s) {
   // damit im Inspektor nicht "graphit" steht, wo Gold zu sehen ist.
   if (d.wettbewerb === 'pokal') el.setAttribute('data-variante', d.variante);
   else el.removeAttribute('data-variante');
+  gleichFarbeAnwenden(); // "läuft gerade" hat je Design eine andere Farbe
 }
 
 designAnwenden(null);
@@ -1630,7 +1670,7 @@ function renderDuelle(s) {
 
     // Satz für Satz je Seite: abgeschlossene Sätze aus dem Duell, der
     // laufende von den Bahnen (goldenes Feld, zählt live mit), der Rest
-    // bleibt leer. Sieger eines Satzes hell.
+    // bleibt leer. Sieger eines Satzes gefüllt, geteilter Satz umrahmt.
     const saetzeH = Array.isArray(d.saetzeHeim) ? d.saetzeHeim : [];
     const saetzeG = Array.isArray(d.saetzeGast) ? d.saetzeGast : [];
     const lv = live[num(d.pos)] || {};
@@ -1642,6 +1682,7 @@ function renderDuelle(s) {
       let kl = 'du__satz du__satz--' + seite;
       if (!(gebucht && i < gegner.length)) kl += ' du__satz--live';
       else if (num(eigen[i]) > num(gegner[i])) kl += ' du__satz--sieg';
+      else if (num(eigen[i]) === num(gegner[i]) && num(eigen[i]) > 0) kl += ' du__satz--gleich';
       return '<span class="' + kl + '">' + wert + '</span>';
     };
     let heimSaetze = '';

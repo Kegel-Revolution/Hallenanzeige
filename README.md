@@ -52,7 +52,14 @@ Ergebnisse waren gerade dann weg, wenn jemand hinsah.
 **Farben sagen, wer wo gewonnen hat** — und zwar nur an den Satzzahlen:
 Der gewonnene Satz ist in der Teamfarbe ausgefüllt. Gold heißt immer
 „läuft gerade": der laufende Satz und die Satzpunkte des laufenden Duells.
-Zwei Bedeutungen, zwei Farben, damit nichts durcheinandergeht.
+Ein **geteilter Satz** (gleich viel Holz) ist auf beiden Seiten umrahmt.
+Drei Bedeutungen, drei Farben, damit nichts durcheinandergeht.
+
+Weil die Teamfarben frei wählbar sind, sucht sich die Farbe des geteilten
+Satzes selbst: Türkis, und wenn eine Mannschaft (oder „läuft gerade") dem
+zu nahe kommt, Flieder, sonst Rosa – dieselbe Regel wie im Stream-Overlay
+(`geteiltFarbe` in `common.js`). Dazu die Form: gewonnen ist immer gefüllt,
+geteilt immer nur umrahmt.
 
 **Die Schrift darauf richtet sich nach der Teamfarbe.** Ein Verein mit
 weißem oder gelbem Wappen bekommt eine helle Teamfarbe – weiße Zahlen
